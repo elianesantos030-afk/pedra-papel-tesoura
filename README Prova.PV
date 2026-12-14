@@ -1,0 +1,2190 @@
+##aluna2023002823
+## Java pedrapapeltesoura
+
+1. `MainActivity.java`
+
+```java
+package com.example.pedrapapeltesoura;
+
+import android.os.Bundle;
+import android.view.View;
+import android.widget.Button;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class MainActivity extends AppCompatActivity {
+
+    private Button botaoPedra;
+    private Button botaoPapel;
+    private Button botaoTesoura;
+    private Button botaoJogar;
+
+    private Button botaoJogo;
+    private Button botaoHistorico;
+
+    private TextView textoResultado;
+    private TextView textoJogador;
+    private TextView textoServidor;
+    private TextView textoErro;
+
+    private TextView textoVitorias;
+    private TextView textoDerrotas;
+    private TextView textoEmpates;
+
+    private ProgressBar progressBar;
+
+    private RecyclerView recyclerView;
+
+    private RodadaAdapter adapter;
+
+    private List<Rodada> rodadas = new ArrayList<>();
+
+    private String jogadaSelecionada = null;
+
+    private ApiService apiService;
+
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+
+        super.onCreate(savedInstanceState);
+
+        setContentView(R.layout.activity_main);
+
+
+        inicializarComponentes();
+
+        configurarEventos();
+
+        apiService = new ApiService();
+
+
+        mostrarTelaJogo();
+    }
+
+
+    private void inicializarComponentes() {
+
+        botaoPedra = findViewById(R.id.botaoPedra);
+
+        botaoPapel = findViewById(R.id.botaoPapel);
+
+        botaoTesoura = findViewById(R.id.botaoTesoura);
+
+        botaoJogar = findViewById(R.id.botaoJogar);
+
+
+        botaoJogo = findViewById(R.id.botaoJogo);
+
+        botaoHistorico = findViewById(R.id.botaoHistorico);
+
+
+        textoResultado =
+                findViewById(R.id.textoResultado);
+
+        textoJogador =
+                findViewById(R.id.textoJogador);
+
+        textoServidor =
+                findViewById(R.id.textoServidor);
+
+        textoErro =
+                findViewById(R.id.textoErro);
+
+
+        textoVitorias =
+                findViewById(R.id.textoVitorias);
+
+        textoDerrotas =
+                findViewById(R.id.textoDerrotas);
+
+        textoEmpates =
+                findViewById(R.id.textoEmpates);
+
+
+        progressBar =
+                findViewById(R.id.progressBar);
+
+
+        recyclerView =
+                findViewById(R.id.recyclerView);
+
+
+        adapter = new RodadaAdapter(rodadas);
+
+        recyclerView.setLayoutManager(
+                new LinearLayoutManager(this)
+        );
+
+        recyclerView.setAdapter(adapter);
+    }
+
+
+    private void configurarEventos() {
+
+
+        // ============================================
+        // PEDRA
+        // ============================================
+
+        botaoPedra.setOnClickListener(view -> {
+
+            selecionarJogada("pedra");
+
+        });
+
+
+        // ============================================
+        // PAPEL
+        // ============================================
+
+        botaoPapel.setOnClickListener(view -> {
+
+            selecionarJogada("papel");
+
+        });
+
+
+        // ============================================
+        // TESOURA
+        // ============================================
+
+        botaoTesoura.setOnClickListener(view -> {
+
+            selecionarJogada("tesoura");
+
+        });
+
+
+        // ============================================
+        // JOGAR
+        // ============================================
+
+        botaoJogar.setOnClickListener(view -> {
+
+            enviarJogada();
+
+        });
+
+
+        // ============================================
+        // TELA JOGO
+        // ============================================
+
+        botaoJogo.setOnClickListener(view -> {
+
+            mostrarTelaJogo();
+
+        });
+
+
+        // ============================================
+        // TELA HISTÓRICO
+        // ============================================
+
+        botaoHistorico.setOnClickListener(view -> {
+
+            mostrarTelaHistorico();
+
+        });
+    }
+
+
+    private void selecionarJogada(String jogada) {
+
+        jogadaSelecionada = jogada;
+
+        textoErro.setText("");
+
+        textoResultado.setText(
+                "Jogada selecionada: " +
+                nomeJogada(jogada)
+        );
+    }
+
+
+    private void enviarJogada() {
+
+
+        if (jogadaSelecionada == null) {
+
+            Toast.makeText(
+                    this,
+                    "Escolha Pedra, Papel ou Tesoura.",
+                    Toast.LENGTH_SHORT
+            ).show();
+
+            return;
+        }
+
+
+        // Evita dois envios simultâneos.
+
+        bloquearInterface();
+
+
+        textoErro.setText("");
+
+        textoResultado.setText(
+                "Enviando jogada..."
+        );
+
+
+        apiService.enviarJogada(
+                jogadaSelecionada,
+                new ApiService.ApiCallback() {
+
+
+                    @Override
+                    public void sucesso(JSONObject dados) {
+
+                        runOnUiThread(() -> {
+
+                            try {
+
+                                // ====================================
+                                // VALIDAÇÃO DA RESPOSTA
+                                // ====================================
+
+                                if (!validarResposta(dados)) {
+
+                                    textoErro.setText(
+                                            "Resposta inválida da API."
+                                    );
+
+                                    desbloquearInterface();
+
+                                    return;
+                                }
+
+
+                                // ====================================
+                                // LÊ OS DADOS
+                                // ====================================
+
+                                int id =
+                                        dados.getInt("id");
+
+
+                                String jogador =
+                                        dados.getString(
+                                                "jogada_jogador"
+                                        );
+
+
+                                String servidor =
+                                        dados.getString(
+                                                "jogada_servidor"
+                                        );
+
+
+                                String resultado =
+                                        dados.getString(
+                                                "resultado"
+                                        );
+
+
+                                String criadaEm =
+                                        dados.getString(
+                                                "criada_em"
+                                        );
+
+
+                                // ====================================
+                                // MOSTRA RESULTADO
+                                // ====================================
+
+                                textoJogador.setText(
+                                        "Você: " +
+                                        nomeJogada(jogador)
+                                );
+
+
+                                textoServidor.setText(
+                                        "Servidor: " +
+                                        nomeJogada(servidor)
+                                );
+
+
+                                textoResultado.setText(
+                                        nomeResultado(resultado)
+                                );
+
+
+                                // ====================================
+                                // ATUALIZA HISTÓRICO
+                                // ====================================
+
+                                buscarHistorico();
+
+
+                            } catch (Exception e) {
+
+                                textoErro.setText(
+                                        "Erro ao interpretar resposta."
+                                );
+
+                            }
+
+                        });
+                    }
+
+
+                    @Override
+                    public void erro(String mensagem) {
+
+                        runOnUiThread(() -> {
+
+                            textoErro.setText(mensagem);
+
+                            desbloquearInterface();
+
+                        });
+                    }
+                }
+        );
+    }
+
+
+    private boolean validarResposta(JSONObject dados) {
+
+        try {
+
+            if (!dados.has("id")) {
+                return false;
+            }
+
+            if (!dados.has("jogada_jogador")) {
+                return false;
+            }
+
+            if (!dados.has("jogada_servidor")) {
+                return false;
+            }
+
+            if (!dados.has("resultado")) {
+                return false;
+            }
+
+            if (!dados.has("criada_em")) {
+                return false;
+            }
+
+
+            String jogador =
+                    dados.getString("jogada_jogador");
+
+
+            String servidor =
+                    dados.getString("jogada_servidor");
+
+
+            String resultado =
+                    dados.getString("resultado");
+
+
+            boolean jogadorValido =
+                    jogador.equals("pedra") ||
+                    jogador.equals("papel") ||
+                    jogador.equals("tesoura");
+
+
+            boolean servidorValido =
+                    servidor.equals("pedra") ||
+                    servidor.equals("papel") ||
+                    servidor.equals("tesoura");
+
+
+            boolean resultadoValido =
+                    resultado.equals("vitoria") ||
+                    resultado.equals("derrota") ||
+                    resultado.equals("empate");
+
+
+            return jogadorValido &&
+                    servidorValido &&
+                    resultadoValido;
+
+        } catch (Exception e) {
+
+            return false;
+        }
+    }
+
+
+    // ================================================
+    // BUSCAR HISTÓRICO
+    // ================================================
+
+    private void buscarHistorico() {
+
+
+        apiService.buscarHistorico(
+                new ApiService.HistoricoCallback() {
+
+                    @Override
+                    public void sucesso(JSONArray dados) {
+
+                        runOnUiThread(() -> {
+
+                            try {
+
+                                List<Rodada> novasRodadas =
+                                        new ArrayList<>();
+
+
+                                for (
+                                        int i = 0;
+                                        i < dados.length();
+                                        i++
+                                ) {
+
+                                    JSONObject objeto =
+                                            dados.getJSONObject(i);
+
+
+                                    Rodada rodada =
+                                            new Rodada(
+
+                                                    objeto.getInt("id"),
+
+                                                    objeto.getString(
+                                                            "jogada_jogador"
+                                                    ),
+
+                                                    objeto.getString(
+                                                            "jogada_servidor"
+                                                    ),
+
+                                                    objeto.getString(
+                                                            "resultado"
+                                                    ),
+
+                                                    objeto.getString(
+                                                            "criada_em"
+                                                    )
+                                            );
+
+
+                                    novasRodadas.add(
+                                            rodada
+                                    );
+                                }
+
+
+                                rodadas.clear();
+
+                                rodadas.addAll(
+                                        novasRodadas
+                                );
+
+
+                                adapter.notifyDataSetChanged();
+
+
+                                calcularPlacar();
+
+
+                                desbloquearInterface();
+
+                            } catch (Exception e) {
+
+                                textoErro.setText(
+                                        "Erro ao carregar histórico."
+                                );
+
+                                desbloquearInterface();
+                            }
+
+                        });
+                    }
+
+
+                    @Override
+                    public void erro(String mensagem) {
+
+                        runOnUiThread(() -> {
+
+                            textoErro.setText(
+                                    mensagem
+                            );
+
+                            desbloquearInterface();
+
+                        });
+                    }
+                }
+        );
+    }
+
+
+    // ================================================
+    // CALCULAR PLACAR
+    // ================================================
+
+    private void calcularPlacar() {
+
+        int vitorias = 0;
+
+        int derrotas = 0;
+
+        int empates = 0;
+
+
+        for (Rodada rodada : rodadas) {
+
+            if (
+                    rodada.getResultado()
+                            .equals("vitoria")
+            ) {
+
+                vitorias++;
+
+            } else if (
+                    rodada.getResultado()
+                            .equals("derrota")
+            ) {
+
+                derrotas++;
+
+            } else if (
+                    rodada.getResultado()
+                            .equals("empate")
+            ) {
+
+                empates++;
+            }
+        }
+
+
+        textoVitorias.setText(
+                "Vitórias: " + vitorias
+        );
+
+
+        textoDerrotas.setText(
+                "Derrotas: " + derrotas
+        );
+
+
+        textoEmpates.setText(
+                "Empates: " + empates
+        );
+    }
+
+
+    // ================================================
+    // TELA JOGO
+    // ================================================
+
+    private void mostrarTelaJogo() {
+
+        recyclerView.setVisibility(
+                View.GONE
+        );
+
+
+        textoVitorias.setVisibility(
+                View.GONE
+        );
+
+        textoDerrotas.setVisibility(
+                View.GONE
+        );
+
+        textoEmpates.setVisibility(
+                View.GONE
+        );
+
+
+        botaoPedra.setVisibility(
+                View.VISIBLE
+        );
+
+        botaoPapel.setVisibility(
+                View.VISIBLE
+        );
+
+        botaoTesoura.setVisibility(
+                View.VISIBLE
+        );
+
+        botaoJogar.setVisibility(
+                View.VISIBLE
+        );
+
+
+        textoResultado.setVisibility(
+                View.VISIBLE
+        );
+
+        textoJogador.setVisibility(
+                View.VISIBLE
+        );
+
+        textoServidor.setVisibility(
+                View.VISIBLE
+        );
+    }
+
+
+    // ================================================
+    // TELA HISTÓRICO
+    // ================================================
+
+    private void mostrarTelaHistorico() {
+
+        botaoPedra.setVisibility(
+                View.GONE
+        );
+
+        botaoPapel.setVisibility(
+                View.GONE
+        );
+
+        botaoTesoura.setVisibility(
+                View.GONE
+        );
+
+        botaoJogar.setVisibility(
+                View.GONE
+        );
+
+
+        textoResultado.setVisibility(
+                View.GONE
+        );
+
+        textoJogador.setVisibility(
+                View.GONE
+        );
+
+        textoServidor.setVisibility(
+                View.GONE
+        );
+
+
+        recyclerView.setVisibility(
+                View.VISIBLE
+        );
+
+
+        textoVitorias.setVisibility(
+                View.VISIBLE
+        );
+
+        textoDerrotas.setVisibility(
+                View.VISIBLE
+        );
+
+        textoEmpates.setVisibility(
+                View.VISIBLE
+        );
+
+
+        buscarHistorico();
+    }
+
+
+    // ================================================
+    // BLOQUEAR INTERFACE
+    // ================================================
+
+    private void bloquearInterface() {
+
+        botaoPedra.setEnabled(false);
+
+        botaoPapel.setEnabled(false);
+
+        botaoTesoura.setEnabled(false);
+
+        botaoJogar.setEnabled(false);
+
+        progressBar.setVisibility(
+                View.VISIBLE
+        );
+    }
+
+
+    // ================================================
+    // LIBERAR INTERFACE
+    // ================================================
+
+    private void desbloquearInterface() {
+
+        botaoPedra.setEnabled(true);
+
+        botaoPapel.setEnabled(true);
+
+        botaoTesoura.setEnabled(true);
+
+        botaoJogar.setEnabled(
+                jogadaSelecionada != null
+        );
+
+        progressBar.setVisibility(
+                View.GONE
+        );
+    }
+
+
+    // ================================================
+    // CONVERTER NOME DA JOGADA
+    // ================================================
+
+    private String nomeJogada(String jogada) {
+
+        if (jogada.equals("pedra")) {
+            return "Pedra";
+        }
+
+        if (jogada.equals("papel")) {
+            return "Papel";
+        }
+
+        if (jogada.equals("tesoura")) {
+            return "Tesoura";
+        }
+
+        return jogada;
+    }
+
+
+    // ================================================
+    // CONVERTER RESULTADO
+    // ================================================
+
+    private String nomeResultado(String resultado) {
+
+        if (resultado.equals("vitoria")) {
+            return "Vitória!";
+        }
+
+        if (resultado.equals("derrota")) {
+            return "Derrota!";
+        }
+
+        if (resultado.equals("empate")) {
+            return "Empate!";
+        }
+
+        return resultado;
+    }
+}
+```
+
+---
+
+# 2. `ApiService.java`
+
+Esse arquivo é responsável pela comunicação do aplicativo Java com a API Python.
+
+```java
+package com.example.pedrapapeltesoura;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class ApiService {
+
+    /*
+     * Android Emulator:
+     *
+     * 10.0.2.2 = computador onde a API está executando.
+     */
+
+    private static final String API_URL =
+            "http://10.0.2.2:8000";
+
+
+    private static final int TIMEOUT =
+            15000;
+
+
+    private final ExecutorService executor =
+            Executors.newSingleThreadExecutor();
+
+
+    // ================================================
+    // CALLBACK
+    // ================================================
+
+    public interface ApiCallback {
+
+        void sucesso(JSONObject dados);
+
+        void erro(String mensagem);
+    }
+
+
+    public interface HistoricoCallback {
+
+        void sucesso(JSONArray dados);
+
+        void erro(String mensagem);
+    }
+
+
+    // ================================================
+    // ENVIAR JOGADA
+    // ================================================
+
+    public void enviarJogada(
+            String jogada,
+            ApiCallback callback
+    ) {
+
+        executor.execute(() -> {
+
+            HttpURLConnection conexao = null;
+
+            try {
+
+                URL url =
+                        new URL(
+                                API_URL + "/rodadas"
+                        );
+
+
+                conexao =
+                        (HttpURLConnection)
+                                url.openConnection();
+
+
+                conexao.setRequestMethod(
+                        "POST"
+                );
+
+
+                conexao.setRequestProperty(
+                        "Content-Type",
+                        "application/json"
+                );
+
+
+                conexao.setConnectTimeout(
+                        TIMEOUT
+                );
+
+
+                conexao.setReadTimeout(
+                        TIMEOUT
+                );
+
+
+                conexao.setDoOutput(true);
+
+
+                // ====================================
+                // JSON ENVIADO
+                // ====================================
+
+                JSONObject json =
+                        new JSONObject();
+
+                json.put(
+                        "jogada",
+                        jogada
+                );
+
+
+                String corpo =
+                        json.toString();
+
+
+                OutputStream output =
+                        conexao.getOutputStream();
+
+
+                output.write(
+                        corpo.getBytes(
+                                StandardCharsets.UTF_8
+                        )
+                );
+
+
+                output.flush();
+
+                output.close();
+
+
+                // ====================================
+                // CÓDIGO HTTP
+                // ====================================
+
+                int codigo =
+                        conexao.getResponseCode();
+
+
+                // ====================================
+                // SUCESSO
+                // ====================================
+
+                if (codigo == 201) {
+
+                    String resposta =
+                            lerStream(
+                                    conexao.getInputStream()
+                            );
+
+
+                    JSONObject dados =
+                            new JSONObject(
+                                    resposta
+                            );
+
+
+                    callback.sucesso(
+                            dados
+                    );
+
+
+                } else {
+
+                    // =================================
+                    // ERRO HTTP
+                    // =================================
+
+                    String erro =
+                            lerStream(
+                                    conexao.getErrorStream()
+                            );
+
+
+                    if (
+                            erro == null ||
+                            erro.isEmpty()
+                    ) {
+
+                        erro =
+                                "Erro HTTP "
+                                + codigo;
+                    }
+
+
+                    callback.erro(
+                            "Erro HTTP "
+                            + codigo
+                            + ": "
+                            + erro
+                    );
+                }
+
+
+            } catch (
+                    java.net.SocketTimeoutException e
+            ) {
+
+                callback.erro(
+                        "Tempo de comunicação esgotado."
+                );
+
+
+            } catch (Exception e) {
+
+                callback.erro(
+                        "Falha de comunicação: "
+                        + e.getMessage()
+                );
+
+
+            } finally {
+
+                // =================================
+                // SEMPRE FECHA A CONEXÃO
+                // =================================
+
+                if (conexao != null) {
+
+                    conexao.disconnect();
+                }
+            }
+        });
+    }
+
+
+    // ================================================
+    // BUSCAR HISTÓRICO
+    // ================================================
+
+    public void buscarHistorico(
+            HistoricoCallback callback
+    ) {
+
+        executor.execute(() -> {
+
+            HttpURLConnection conexao = null;
+
+            try {
+
+                URL url =
+                        new URL(
+                                API_URL + "/rodadas"
+                        );
+
+
+                conexao =
+                        (HttpURLConnection)
+                                url.openConnection();
+
+
+                conexao.setRequestMethod(
+                        "GET"
+                );
+
+
+                conexao.setConnectTimeout(
+                        TIMEOUT
+                );
+
+
+                conexao.setReadTimeout(
+                        TIMEOUT
+                );
+
+
+                int codigo =
+                        conexao.getResponseCode();
+
+
+                if (codigo != 200) {
+
+                    callback.erro(
+                            "Erro HTTP "
+                            + codigo
+                    );
+
+                    return;
+                }
+
+
+                String resposta =
+                        lerStream(
+                                conexao.getInputStream()
+                        );
+
+
+                JSONArray dados =
+                        new JSONArray(
+                                resposta
+                        );
+
+
+                callback.sucesso(
+                        dados
+                );
+
+
+            } catch (
+                    java.net.SocketTimeoutException e
+            ) {
+
+                callback.erro(
+                        "Tempo esgotado ao carregar histórico."
+                );
+
+
+            } catch (Exception e) {
+
+                callback.erro(
+                        "Falha ao carregar histórico."
+                );
+
+
+            } finally {
+
+                if (conexao != null) {
+
+                    conexao.disconnect();
+                }
+            }
+        });
+    }
+
+
+    // ================================================
+    // LER STREAM
+    // ================================================
+
+    private String lerStream(
+            InputStream stream
+    ) throws Exception {
+
+        if (stream == null) {
+
+            return "";
+        }
+
+
+        BufferedReader reader =
+                new BufferedReader(
+                        new InputStreamReader(
+                                stream,
+                                StandardCharsets.UTF_8
+                        )
+                );
+
+
+        StringBuilder resultado =
+                new StringBuilder();
+
+
+        String linha;
+
+
+        while (
+                (linha = reader.readLine())
+                        != null
+        ) {
+
+            resultado.append(linha);
+        }
+
+
+        reader.close();
+
+
+        return resultado.toString();
+    }
+}
+```
+
+---
+
+# 3. `Rodada.java`
+
+Classe que representa uma rodada.
+
+```java
+package com.example.pedrapapeltesoura;
+
+public class Rodada {
+
+    private int id;
+
+    private String jogadaJogador;
+
+    private String jogadaServidor;
+
+    private String resultado;
+
+    private String criadaEm;
+
+
+    public Rodada(
+            int id,
+            String jogadaJogador,
+            String jogadaServidor,
+            String resultado,
+            String criadaEm
+    ) {
+
+        this.id = id;
+
+        this.jogadaJogador =
+                jogadaJogador;
+
+        this.jogadaServidor =
+                jogadaServidor;
+
+        this.resultado =
+                resultado;
+
+        this.criadaEm =
+                criadaEm;
+    }
+
+
+    public int getId() {
+
+        return id;
+    }
+
+
+    public String getJogadaJogador() {
+
+        return jogadaJogador;
+    }
+
+
+    public String getJogadaServidor() {
+
+        return jogadaServidor;
+    }
+
+
+    public String getResultado() {
+
+        return resultado;
+    }
+
+
+    public String getCriadaEm() {
+
+        return criadaEm;
+    }
+}
+```
+
+---
+
+# 4. `RodadaAdapter.java`
+
+Responsável por mostrar o histórico no `RecyclerView`.
+
+```java
+package com.example.pedrapapeltesoura;
+
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.RecyclerView;
+
+import java.util.List;
+
+public class RodadaAdapter
+        extends RecyclerView.Adapter<RodadaAdapter.ViewHolder> {
+
+
+    private final List<Rodada> rodadas;
+
+
+    public RodadaAdapter(
+            List<Rodada> rodadas
+    ) {
+
+        this.rodadas = rodadas;
+    }
+
+
+    @NonNull
+    @Override
+    public ViewHolder onCreateViewHolder(
+            @NonNull ViewGroup parent,
+            int viewType
+    ) {
+
+        View view =
+                LayoutInflater.from(
+                        parent.getContext()
+                ).inflate(
+                        R.layout.item_rodada,
+                        parent,
+                        false
+                );
+
+
+        return new ViewHolder(view);
+    }
+
+
+    @Override
+    public void onBindViewHolder(
+            @NonNull ViewHolder holder,
+            int position
+    ) {
+
+        Rodada rodada =
+                rodadas.get(position);
+
+
+        holder.id.setText(
+                "Rodada #" +
+                rodada.getId()
+        );
+
+
+        holder.jogadas.setText(
+                "Você: " +
+                rodada.getJogadaJogador()
+                +
+                " | Servidor: "
+                +
+                rodada.getJogadaServidor()
+        );
+
+
+        holder.resultado.setText(
+                "Resultado: "
+                +
+                rodada.getResultado()
+        );
+
+
+        holder.data.setText(
+                rodada.getCriadaEm()
+        );
+    }
+
+
+    @Override
+    public int getItemCount() {
+
+        return rodadas.size();
+    }
+
+
+    public static class ViewHolder
+            extends RecyclerView.ViewHolder {
+
+        TextView id;
+
+        TextView jogadas;
+
+        TextView resultado;
+
+        TextView data;
+
+
+        public ViewHolder(
+                @NonNull View itemView
+        ) {
+
+            super(itemView);
+
+
+            id =
+                    itemView.findViewById(
+                            R.id.itemId
+                    );
+
+
+            jogadas =
+                    itemView.findViewById(
+                            R.id.itemJogadas
+                    );
+
+
+            resultado =
+                    itemView.findViewById(
+                            R.id.itemResultado
+                    );
+
+
+            data =
+                    itemView.findViewById(
+                            R.id.itemData
+                    );
+        }
+    }
+}
+```
+
+---
+
+# 5. `activity_main.xml`
+
+Coloque em:
+
+```text
+app/src/main/res/layout/activity_main.xml
+```
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+
+    android:orientation="vertical"
+
+    android:padding="20dp">
+
+
+    <!-- TÍTULO -->
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+
+        android:text="Pedra, Papel e Tesoura"
+
+        android:textSize="28sp"
+        android:textStyle="bold"
+
+        android:gravity="center"
+
+        android:layout_marginBottom="15dp" />
+
+
+    <!-- RESULTADO -->
+
+    <TextView
+        android:id="@+id/textoResultado"
+
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+
+        android:text="Escolha uma jogada"
+
+        android:textSize="22sp"
+        android:textStyle="bold"
+
+        android:gravity="center"
+
+        android:layout_marginBottom="10dp" />
+
+
+    <TextView
+        android:id="@+id/textoJogador"
+
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+
+        android:text="Você:"
+
+
+        android:textSize="18sp"
+
+        android:gravity="center" />
+
+
+    <TextView
+        android:id="@+id/textoServidor"
+
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+
+        android:text="Servidor:"
+
+        android:textSize="18sp"
+
+        android:gravity="center"
+
+        android:layout_marginBottom="15dp" />
+
+
+    <!-- BOTÕES -->
+
+    <Button
+        android:id="@+id/botaoPedra"
+
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+
+        android:text="Pedra"
+
+        android:textSize="18sp" />
+
+
+    <Button
+        android:id="@+id/botaoPapel"
+
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+
+        android:text="Papel"
+
+        android:textSize="18sp" />
+
+
+    <Button
+        android:id="@+id/botaoTesoura"
+
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+
+        android:text="Tesoura"
+
+        android:textSize="18sp" />
+
+
+    <!-- JOGAR -->
+
+    <Button
+        android:id="@+id/botaoJogar"
+
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+
+        android:text="JOGAR"
+
+        android:textSize="18sp"
+
+        android:layout_marginTop="10dp" />
+
+
+    <!-- ERRO -->
+
+    <TextView
+        android:id="@+id/textoErro"
+
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+
+        android:text=""
+
+        android:textSize="15sp"
+
+        android:gravity="center"
+
+        android:layout_marginTop="10dp" />
+
+
+    <!-- PROGRESSO -->
+
+    <ProgressBar
+        android:id="@+id/progressBar"
+
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+
+        android:layout_gravity="center"
+
+        android:visibility="gone" />
+
+
+    <!-- PLACAR -->
+
+    <TextView
+        android:id="@+id/textoVitorias"
+
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+
+        android:text="Vitórias: 0"
+
+        android:textSize="18sp"
+
+        android:visibility="gone" />
+
+
+    <TextView
+        android:id="@+id/textoDerrotas"
+
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+
+        android:text="Derrotas: 0"
+
+        android:textSize="18sp"
+
+        android:visibility="gone" />
+
+
+    <TextView
+        android:id="@+id/textoEmpates"
+
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+
+        android:text="Empates: 0"
+
+        android:textSize="18sp"
+
+        android:visibility="gone" />
+
+
+    <!-- HISTÓRICO -->
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/recyclerView"
+
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+
+        android:layout_weight="1"
+
+        android:visibility="gone" />
+
+
+    <!-- NAVEGAÇÃO -->
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+
+        android:orientation="horizontal"
+
+        android:layout_marginTop="10dp">
+
+
+        <Button
+            android:id="@+id/botaoJogo"
+
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+
+            android:layout_weight="1"
+
+            android:text="Jogo" />
+
+
+        <Button
+            android:id="@+id/botaoHistorico"
+
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+
+            android:layout_weight="1"
+
+            android:text="Histórico" />
+
+    </LinearLayout>
+
+</LinearLayout>
+```
+
+---
+
+# 6. `item_rodada.xml`
+
+Crie:
+
+```text
+app/src/main/res/layout/item_rodada.xml
+```
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+
+    android:orientation="vertical"
+
+    android:padding="15dp"
+
+    android:layout_marginBottom="10dp"
+
+    android:background="#EEEEEE">
+
+
+    <TextView
+        android:id="@+id/itemId"
+
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+
+        android:text="Rodada #1"
+
+        android:textSize="18sp"
+        android:textStyle="bold" />
+
+
+    <TextView
+        android:id="@+id/itemJogadas"
+
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+
+        android:text="Você: Pedra | Servidor: Tesoura"
+
+        android:textSize="16sp" />
+
+
+    <TextView
+        android:id="@+id/itemResultado"
+
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+
+        android:text="Resultado: Vitória"
+
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+
+    <TextView
+        android:id="@+id/itemData"
+
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+
+        android:text="2026-10-05"
+
+        android:textSize="13sp" />
+
+</LinearLayout>
+```
+
+---
+
+# 7. `AndroidManifest.xml`
+
+É importante permitir acesso à internet.
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+
+<manifest
+    xmlns:android="http://schemas.android.com/apk/res/android">
+
+
+    <uses-permission
+        android:name="android.permission.INTERNET" />
+
+
+    <application
+        android:theme="@style/Theme.AppCompat.Light.NoActionBar"
+        android:label="Pedra Papel Tesoura"
+        android:usesCleartextTraffic="true">
+
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+
+
+            <intent-filter>
+
+                <action
+                    android:name="android.intent.action.MAIN" />
+
+                <category
+                    android:name="android.intent.category.LAUNCHER" />
+
+            </intent-filter>
+
+        </activity>
+
+    </application>
+
+</manifest>
+```
+
+---
+
+# 8. API Python
+
+O aplicativo Java precisa conversar com a API. Portanto, mantenha a API Python.
+
+### `game.py`
+
+```python
+import random
+
+
+JOGADAS = [
+    "pedra",
+    "papel",
+    "tesoura"
+]
+
+
+def sortear_jogada():
+
+    return random.choice(JOGADAS)
+
+
+def calcular_resultado(jogador, servidor):
+
+    if jogador == servidor:
+
+        return "empate"
+
+
+    if (
+        (jogador == "pedra" and servidor == "tesoura")
+        or
+        (jogador == "tesoura" and servidor == "papel")
+        or
+        (jogador == "papel" and servidor == "pedra")
+    ):
+
+        return "vitoria"
+
+
+    return "derrota"
+```
+
+### `database.py`
+
+```python
+import sqlite3
+from pathlib import Path
+from datetime import datetime
+
+
+BANCO = Path(__file__).parent / "rodadas.db"
+
+
+def conectar():
+
+    conexao = sqlite3.connect(BANCO)
+
+    conexao.row_factory = sqlite3.Row
+
+    return conexao
+
+
+def criar_tabela():
+
+    conexao = conectar()
+
+    conexao.execute("""
+        CREATE TABLE IF NOT EXISTS rodadas (
+
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+            jogada_jogador TEXT NOT NULL,
+
+            jogada_servidor TEXT NOT NULL,
+
+            resultado TEXT NOT NULL,
+
+            criada_em TEXT NOT NULL
+
+        )
+    """)
+
+    conexao.commit()
+
+    conexao.close()
+
+
+def salvar_rodada(
+    jogador,
+    servidor,
+    resultado
+):
+
+    criada_em = datetime.now().isoformat()
+
+    conexao = conectar()
+
+    cursor = conexao.execute("""
+        INSERT INTO rodadas
+        (
+            jogada_jogador,
+            jogada_servidor,
+            resultado,
+            criada_em
+        )
+        VALUES (?, ?, ?, ?)
+    """, (
+        jogador,
+        servidor,
+        resultado,
+        criada_em
+    ))
+
+    conexao.commit()
+
+    id_rodada = cursor.lastrowid
+
+    conexao.close()
+
+
+    return {
+        "id": id_rodada,
+        "jogada_jogador": jogador,
+        "jogada_servidor": servidor,
+        "resultado": resultado,
+        "criada_em": criada_em
+    }
+
+
+def listar_rodadas():
+
+    conexao = conectar()
+
+    cursor = conexao.execute("""
+        SELECT
+            id,
+            jogada_jogador,
+            jogada_servidor,
+            resultado,
+            criada_em
+
+        FROM rodadas
+
+        ORDER BY id DESC
+    """)
+
+    rodadas = [
+        dict(row)
+        for row in cursor.fetchall()
+    ]
+
+    conexao.close()
+
+    return rodadas
+```
+
+### `main.py`
+
+```python
+from fastapi import FastAPI
+from pydantic import BaseModel, ConfigDict
+from typing import Literal
+
+from game import (
+    sortear_jogada,
+    calcular_resultado
+)
+
+from database import (
+    criar_tabela,
+    salvar_rodada,
+    listar_rodadas
+)
+
+
+app = FastAPI(
+    title="Pedra, Papel e Tesoura"
+)
+
+
+Jogada = Literal[
+    "pedra",
+    "papel",
+    "tesoura"
+]
+
+
+Resultado = Literal[
+    "vitoria",
+    "derrota",
+    "empate"
+]
+
+
+class RodadaEntrada(BaseModel):
+
+    model_config = ConfigDict(
+        extra="forbid"
+    )
+
+    jogada: Jogada
+
+
+class RodadaResposta(BaseModel):
+
+    id: int
+
+    jogada_jogador: Jogada
+
+    jogada_servidor: Jogada
+
+    resultado: Resultado
+
+    criada_em: str
+
+
+criar_tabela()
+
+
+@app.get("/health")
+def health():
+
+    return {
+        "status": "ok"
+    }
+
+
+@app.post(
+    "/rodadas",
+    response_model=RodadaResposta,
+    status_code=201
+)
+def criar_rodada(
+    entrada: RodadaEntrada
+):
+
+    jogada_jogador = entrada.jogada
+
+
+    # O servidor sorteia.
+    jogada_servidor = sortear_jogada()
+
+
+    # O servidor calcula.
+    resultado = calcular_resultado(
+        jogada_jogador,
+        jogada_servidor
+    )
+
+
+    # O servidor salva.
+    rodada = salvar_rodada(
+        jogada_jogador,
+        jogada_servidor,
+        resultado
+    )
+
+
+    # Retorna a rodada.
+    return rodada
+
+
+@app.get(
+    "/rodadas",
+    response_model=list[RodadaResposta]
+)
+def obter_rodadas():
+
+    return listar_rodadas()
+```
+
+---
+
+## Como executar
+
+### Primeiro: API
+
+Na pasta `api`:
+
+```bash
+python -m venv .venv
+```
+
+Windows:
+
+```bash
+.venv\Scripts\activate
+```
+
+Depois:
+
+```bash
+pip install fastapi uvicorn
+```
+
+Execute:
+
+```bash
+uvicorn main:app --host 0.0.0.0 --port 8000
+```
+
+Teste no navegador:
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+### Segundo: aplicativo Android
+
+Abra o projeto no **Android Studio**.
+
+A estrutura deve ficar aproximadamente:
+
+```text
+app/
+└── src/
+    └── main/
+        ├── java/
+        │   └── com/example/pedrapapeltesoura/
+        │       ├── MainActivity.java
+        │       ├── ApiService.java
+        │       ├── Rodada.java
+        │       └── RodadaAdapter.java
+        │
+        ├── res/
+        │   └── layout/
+        │       ├── activity_main.xml
+        │       └── item_rodada.xml
+        │
+        └── AndroidManifest.xml
+```
+
+No **emulador Android**, use:
+
+```java
+private static final String API_URL =
+        "http://10.0.2.2:8000";
+```
+
+Se estiver usando **celular físico**, troque `10.0.2.2` pelo IP do computador na rede local, por exemplo:
+
+```java
+private static final String API_URL =
+        "http://192.168.1.100:8000";
+```
+
+O computador e o celular precisam estar na mesma rede.
+
+---
+
+## Fluxo completo
+
+```text
+                 APLICATIVO JAVA
+                       │
+                       │ POST /rodadas
+                       │ {"jogada":"pedra"}
+                       ▼
+                FASTAPI / PYTHON
+                       │
+                       ├── valida jogada
+                       │
+                       ├── sorteia servidor
+                       │
+                       ├── calcula resultado
+                       │
+                       ├── salva SQLite
+                       │
+                       ▼
+                 HTTP 201 + JSON
+                       │
+                       ▼
+                 APLICATIVO JAVA
+                       │
+                       ├── valida resposta
+                       │
+                       ├── mostra resultado
+                       │
+                       └── atualiza histórico
+```
+
+### O ponto mais importante para sua apresentação
+
+O **Java não decide quem ganhou**.
+
+O Java envia:
+
+```json
+{
+    "jogada": "pedra"
+}
+```
+
+A API Python decide:
+
+```text
+jogada do jogador = pedra
+jogada do servidor = tesoura
+resultado = vitoria
+```
+
+E salva:
+
+```text
+id
+jogada_jogador
+jogada_servidor
+resultado
+criada_em
+```
+
+Isso mantém a regra do jogo e o resultado oficial no servidor, como pede o seu enunciado.
